@@ -330,6 +330,22 @@ const createParser = function (currentVocab) {
 		}
 	};
 
+	// Whether the args start with a quantifier, looking into the first part of a junction
+	const startsWithQuantifier = function (args) {
+		while (_.isArray(args) && args.length === 1 && _.isArray(args[0])) {
+			args = args[0];
+		}
+		if (Object.hasOwn(junctionTypes, args[0])) {
+			return startsWithQuantifier(args[1]);
+		}
+		try {
+			resolveQuantifier(args[0]);
+			return true;
+		} catch {
+			return false;
+		}
+	};
+
 	const verbContinuation = function (
 		args,
 		factTypeSoFar,
@@ -342,8 +358,18 @@ const createParser = function (currentVocab) {
 		try {
 			let se;
 			verb = resolveVerb(args[0]);
-			factTypeSoFar.push(verb);
+			// A negated verb followed by a quantifier negates the quantification rather than the fact
+			const negatesQuantification =
+				verb[2] === true &&
+				postfixIdentifier == null &&
+				startsWithQuantifier(args.slice(1));
+			factTypeSoFar.push(
+				negatesQuantification ? ['Verb', verb[1], false] : verb,
+			);
 			({ lf, se } = junction(ruleBody, args.slice(1), factTypeSoFar, bindings));
+			if (negatesQuantification) {
+				lf = ['LogicalNegation', lf];
+			}
 			return {
 				lf,
 				se: [currentVocabSE(verb), se].join(' '),
