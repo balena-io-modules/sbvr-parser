@@ -413,6 +413,15 @@ export ometa SBVRParser <: SBVRLibs {
 
 	VerbContinuation :factType :bindings :parentIdentifier :parentBind =
 		Verb(factType):v
+		(	// A negated verb followed by a quantifier negates the quantification rather than the fact, eg `a pilot
+			// that does not have a licence` is a pilot that has no licence, rather than a pilot that there is a
+			// licence it does not have
+			?(v[2] === true && parentIdentifier == null)
+			&Quantifier
+			// Copy rather than modify the verb, as it may be memoised
+			{['Verb', v[1], false]}:v
+			{true}:negateQuantification
+		)?
 		{factType.push(v)}
 		{	if(parentIdentifier != null) {
 				factType.push(parentIdentifier);
@@ -421,7 +430,8 @@ export ometa SBVRParser <: SBVRLibs {
 		}
 		(	Junction('RuleBody', [factType, bindings])
 		|	IsAtomicFormulation(factType, bindings)
-		),
+		):lf
+		-> (negateQuantification ? ['LogicalNegation', lf] : lf),
 
 	Modifier =
 		"It" "is"
